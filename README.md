@@ -13,7 +13,7 @@ A complete Flask + SQLite college project that helps students explore Karnataka 
 - Free learning links for common missing skills and a saved-interest/application tracker.
 - Admin overview, user management, and add/edit/delete controls for job listings.
 - Responsive Bootstrap 5 interface with mobile sidebar, progress visualizations and icons.
-- Seeded sample opportunities in Mysuru, Bengaluru, Mandya, Hassan, Hubballi and Mangaluru.
+- Seeded sample opportunities in Mysuru, Bengaluru, Shimoga, Mandya, Hassan, Hubballi and Mangaluru.
 
 ## Requirements
 

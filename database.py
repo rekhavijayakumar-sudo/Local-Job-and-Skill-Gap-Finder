@@ -25,6 +25,7 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
     {"title": "Embedded Systems Trainee", "company": "CircuitLeaf Innovations", "location": "Hubballi", "category": "Electronics", "salary": "₹3.0–4.5 LPA", "skills": "C, Embedded C, Microcontrollers, Electronics, Linux", "eligibility": "Diploma/B.E. in Electronics, Electrical or a related discipline.", "description": "Assist with firmware testing and prototype development for connected devices.", "experience": "Fresher"},
     {"title": "Customer Success Associate", "company": "Sahyadri SaaS", "location": "Mangaluru", "category": "Customer Support", "salary": "₹3.0–4.2 LPA", "skills": "Communication, Problem Solving, Excel, Customer Service", "eligibility": "Any bachelor's degree; strong written and spoken communication.", "description": "Guide customers through onboarding, resolve common issues and share product feedback.", "experience": "Fresher"},
     {"title": "Python Backend Intern", "company": "Coastal Codeworks", "location": "Mangaluru", "category": "Software Development", "salary": "₹10,000–16,000/month", "skills": "Python, Flask, REST API, SQL, Git", "eligibility": "Current student or recent graduate with a Python project.", "description": "Contribute to API endpoints, tests and database-backed features under mentorship.", "experience": "Internship"},
+    {"title": "Junior Software Developer", "company": "Malnad Tech Solutions", "location": "Shimoga", "category": "Software Development", "salary": "₹3.0–4.5 LPA", "skills": "Python, SQL, Git, Communication", "eligibility": "Any technical degree; freshers with project experience welcome.", "description": "Support local product development by building and testing practical software features.", "experience": "Fresher"},
 ]
 
 SCHEMA = """
@@ -88,15 +89,16 @@ def initialize_database(database_path: str | Path, admin_email: str, admin_passw
     try:
         with connection:
             connection.executescript(SCHEMA)
+            insert_job = """INSERT INTO jobs
+                            (title, company, location, category, salary, required_skills,
+                             eligibility, description, experience)
+                            VALUES (:title, :company, :location, :category, :salary, :skills,
+                                    :eligibility, :description, :experience)"""
             if connection.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0:
-                connection.executemany(
-                    """INSERT INTO jobs
-                       (title, company, location, category, salary, required_skills,
-                        eligibility, description, experience)
-                       VALUES (:title, :company, :location, :category, :salary, :skills,
-                               :eligibility, :description, :experience)""",
-                    SAMPLE_JOBS,
-                )
+                connection.executemany(insert_job, SAMPLE_JOBS)
+            shimoga_job = next(job for job in SAMPLE_JOBS if job["location"] == "Shimoga")
+            if connection.execute("SELECT 1 FROM jobs WHERE location = ? LIMIT 1", ("Shimoga",)).fetchone() is None:
+                connection.execute(insert_job, shimoga_job)
             admin = connection.execute("SELECT id FROM users WHERE email = ?", (admin_email,)).fetchone()
             if admin is None:
                 connection.execute(

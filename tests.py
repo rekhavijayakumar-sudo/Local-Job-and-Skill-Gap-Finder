@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import create_app
+from app import create_app, learning_courses
 
 
 class JobFinderIntegrationTests(unittest.TestCase):
@@ -23,6 +23,19 @@ class JobFinderIntegrationTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
+
+    def test_learning_courses_include_requested_platforms(self) -> None:
+        courses = learning_courses("Python", {"title": "Python course", "url": "https://example.com/python"})
+        sources = {course["source"] for course in courses}
+        self.assertTrue({
+            "SWAYAM",
+            "NPTEL",
+            "Great Learning",
+            "Infosys Springboard",
+            "Coursera",
+            "YouTube",
+        }.issubset(sources))
+        self.assertIn("youtube.com/results", "\n".join(course["url"] for course in courses))
 
     def csrf(self, response) -> str:
         match = re.search(rb'name="csrf_token" value="([^"]+)"', response.data)
@@ -61,12 +74,29 @@ class JobFinderIntegrationTests(unittest.TestCase):
         self.assertIn(b"Junior Python Developer", job_page.data)
         self.assertIn(b"75%", job_page.data)
 
+    def test_registered_user_can_log_in_with_same_credentials(self) -> None:
+        self.register_and_login()
+        login_client = self.app.test_client()
+        login_page = login_client.get("/login")
+        response = login_client.post("/login", data={
+            "csrf_token": self.csrf(login_page),
+            "email": "asha@example.com",
+            "password": "StudentPass123",
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"My profile", response.data)
+        self.assertIn(b"Welcome back, Asha!", response.data)
+
     def test_job_filters_and_application_are_functional(self) -> None:
         self.register_and_login()
         filtered = self.client.get("/jobs?location=Bengaluru&category=Data+%26+Analytics")
         self.assertEqual(filtered.status_code, 200)
         self.assertIn(b"Business Data Analyst", filtered.data)
         self.assertNotIn(b"Mysuru Digital Labs", filtered.data)
+        shimoga_jobs = self.client.get("/jobs?location=Shimoga")
+        self.assertEqual(shimoga_jobs.status_code, 200)
+        self.assertIn(b"Junior Software Developer", shimoga_jobs.data)
+        self.assertIn(b"Shimoga", shimoga_jobs.data)
         with self.app.app_context():
             from database import get_connection
             connection = get_connection(self.database_path)
@@ -78,6 +108,27 @@ class JobFinderIntegrationTests(unittest.TestCase):
         applied = self.client.post(f"/jobs/{job_id}/apply", data={"csrf_token": self.csrf(detail)}, follow_redirects=True)
         self.assertEqual(applied.status_code, 200)
         self.assertIn(b"Interest recorded", applied.data)
+
+    def test_shimoga_sample_job_is_added_to_existing_database(self) -> None:
+        from database import get_connection, initialize_database
+
+        connection = get_connection(self.database_path)
+        try:
+            connection.execute("DELETE FROM jobs WHERE location = ?", ("Shimoga",))
+            connection.commit()
+        finally:
+            connection.close()
+
+        initialize_database(self.database_path, "admin@test.local", "AdminPassword123")
+
+        connection = get_connection(self.database_path)
+        try:
+            shimoga_jobs = connection.execute(
+                "SELECT title FROM jobs WHERE location = ?", ("Shimoga",)
+            ).fetchall()
+        finally:
+            connection.close()
+        self.assertEqual([job["title"] for job in shimoga_jobs], ["Junior Software Developer"])
 
     def test_admin_can_manage_jobs_and_users(self) -> None:
         page = self.client.get("/login")

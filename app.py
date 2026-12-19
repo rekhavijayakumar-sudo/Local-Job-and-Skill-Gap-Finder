@@ -17,7 +17,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from database import get_connection, initialize_database
 
 BASE_DIR = Path(__file__).resolve().parent
-LOCATIONS = ["Mysuru", "Bengaluru", "Mandya", "Hassan", "Hubballi", "Mangaluru"]
+LOCATIONS = ["Mysuru", "Bengaluru", "Shimoga", "Mandya", "Hassan", "Hubballi", "Mangaluru"]
 CATEGORIES = [
     "Software Development", "Data & Analytics", "IT Support", "Marketing",
     "Cloud & DevOps", "Quality Assurance", "Finance & Operations", "Electronics",
@@ -66,6 +66,21 @@ LEARNING_RESOURCES: dict[str, dict[str, str]] = {
     "electronics": {"title": "Electronics tutorials", "url": "https://www.allaboutcircuits.com/textbook/"},
     "php": {"title": "PHP manual and tutorials", "url": "https://www.php.net/manual/en/tutorial.php"},
 }
+
+
+def learning_courses(skill: str, primary: dict[str, str]) -> list[dict[str, str]]:
+    """Build a varied, searchable list of learning options for a skill."""
+    query = skill.replace(" ", "+")
+    courses = [{"title": primary["title"], "source": "Primary resource", "url": primary["url"]}]
+    courses.extend([
+        {"title": f"{skill} courses", "source": "SWAYAM", "url": "https://swayam.gov.in/explorer"},
+        {"title": f"{skill} courses", "source": "NPTEL", "url": "https://nptel.ac.in/courses"},
+        {"title": f"Learn {skill}", "source": "Great Learning", "url": f"https://www.mygreatlearning.com/academy/search?query={query}"},
+        {"title": f"Learn {skill}", "source": "Infosys Springboard", "url": "https://infyspringboard.onwingspan.com/web/en/page/home"},
+        {"title": f"{skill} courses", "source": "Coursera", "url": f"https://www.coursera.org/search?query={query}"},
+        {"title": f"{skill} video tutorials", "source": "YouTube", "url": f"https://www.youtube.com/results?search_query={query}"},
+    ])
+    return courses
 
 
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
@@ -179,8 +194,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def resource_for(skill: str) -> dict[str, str]:
         resource = LEARNING_RESOURCES.get(skill.casefold())
         if resource:
-            return {"skill": skill, **resource}
-        return {"skill": skill, "title": f"Free {skill} learning resources", "url": f"https://www.google.com/search?q={skill.replace(' ', '+')}+free+course"}
+            primary = resource
+        else:
+            primary = {
+                "title": f"Free {skill} learning resources",
+                "url": f"https://www.google.com/search?q={skill.replace(' ', '+')}+free+course",
+            }
+        return {"skill": skill, "title": primary["title"], "url": primary["url"], "courses": learning_courses(skill, primary)}
 
     @app.get("/")
     def home() -> Any:
