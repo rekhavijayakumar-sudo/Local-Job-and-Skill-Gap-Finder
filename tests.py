@@ -37,6 +37,20 @@ class JobFinderIntegrationTests(unittest.TestCase):
         }.issubset(sources))
         self.assertIn("youtube.com/results", "\n".join(course["url"] for course in courses))
 
+    def test_real_company_jobs_include_careers_links(self) -> None:
+        with self.app.app_context():
+            from database import get_connection
+            connection = get_connection(self.database_path)
+            try:
+                infosys = connection.execute(
+                    "SELECT application_url FROM jobs WHERE company = ?",
+                    ("Infosys",),
+                ).fetchone()
+            finally:
+                connection.close()
+        self.assertIsNotNone(infosys)
+        self.assertIn("careers.infosys.com", infosys["application_url"])
+
     def csrf(self, response) -> str:
         match = re.search(rb'name="csrf_token" value="([^"]+)"', response.data)
         self.assertIsNotNone(match, "CSRF token should be present in forms")

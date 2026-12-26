@@ -397,8 +397,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 return render_template("admin/job_form.html", mode="Add", job=values)
             db().execute(
                 """INSERT INTO jobs (title, company, location, category, salary, required_skills,
-                   eligibility, description, experience) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                tuple(values[key] for key in ("title", "company", "location", "category", "salary", "required_skills", "eligibility", "description", "experience")),
+                   eligibility, description, experience, application_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                tuple(values[key] for key in ("title", "company", "location", "category", "salary", "required_skills", "eligibility", "description", "experience", "application_url")),
             )
             db().commit()
             flash("Job listing added.", "success")
@@ -419,8 +419,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 return render_template("admin/job_form.html", mode="Edit", job=values)
             db().execute(
                 """UPDATE jobs SET title=?, company=?, location=?, category=?, salary=?, required_skills=?,
-                   eligibility=?, description=?, experience=? WHERE id=?""",
-                (*[values[key] for key in ("title", "company", "location", "category", "salary", "required_skills", "eligibility", "description", "experience")], job_id),
+                   eligibility=?, description=?, experience=?, application_url=? WHERE id=?""",
+                (*[values[key] for key in ("title", "company", "location", "category", "salary", "required_skills", "eligibility", "description", "experience", "application_url")], job_id),
             )
             db().commit()
             flash("Job listing updated.", "success")
@@ -455,7 +455,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         return redirect(url_for("admin_users"))
 
     def job_form_values(form: Any) -> dict[str, str]:
-        keys = ("title", "company", "location", "category", "salary", "required_skills", "eligibility", "description", "experience")
+        keys = ("title", "company", "location", "category", "salary", "required_skills", "eligibility", "description", "experience", "application_url")
         return {key: form.get(key, "").strip() for key in keys}
 
     def validate_job(values: dict[str, str]) -> str | None:
@@ -467,6 +467,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             return "Choose a supported Karnataka location."
         if values["category"] not in CATEGORIES:
             return "Choose a valid job category."
+        if values["application_url"] and len(values["application_url"]) > 500:
+            return "Application URL must be at most 500 characters."
+        if values["application_url"] and not (values["application_url"].startswith("https://") or values["application_url"].startswith("http://")):
+            return "Application URL must begin with http:// or https://."
         return None
 
     @app.errorhandler(400)
